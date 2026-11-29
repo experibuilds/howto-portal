@@ -1,0 +1,57 @@
+import { supabaseServer } from "@/lib/supabase/server";
+
+type Answer = { rank: number; title: string; url: string; score: number; price: number | null; currency: string | null; why: string; from_open_web: boolean };
+type Fb = { kind: string; better_url: string | null; created_at: string };
+type Q = { id: string; created_at: string; text: string; lang: string; region: string; city: string | null; intent: { type?: string } | null; latency_ms: number; error: string | null; cached: boolean; clarifying_question: string | null; models: string[] | null; answers: Answer[]; feedback: Fb[] };
+
+export default async function Queries({ searchParams }: { searchParams: Promise<{ q?: string; region?: string }> }) {
+  const sp = await searchParams;
+  const sb = await supabaseServer();
+  let query = sb.from("queries")
+    .select("id,created_at,text,lang,region,city,intent,latency_ms,error,cached,clarifying_question,models,answers(rank,title,url,score,price,currency,why,from_open_web),feedback(kind,better_url,created_at)")
+    .order("created_at", { ascending: false }).limit(100);
+  if (sp.q) query = query.ilike("text", `%${sp.q}%`);
+  if (sp.region) query = query.eq("region", sp.region);
+  const { data } = await query;
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-4xl font-extrabold tracking-tight">Questions</h1>
+          <p className="text-soft">Latest 100 questions with the answers given and the feedback received. All are kept.</p>
+        </div>
+        <form className="flex gap-2"><input name="q" defaultValue={sp.q} placeholder="Search questions…" className="input h-10 w-64" />
+          <select name="region" defaultValue={sp.region ?? ""} className="input h-10 w-auto"><option value="">All</option><option value="DE">DE</option><option value="PK">PK</option></select>
+          <button className="btn-ghost h-10">Filter</button></form>
+      </div>
+      <div className="flex flex-col gap-3">
+        {((data ?? []) as Q[]).map((q) => (
+          <details key={q.id} className="card">
+            <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="font-mono text-xs text-muted">{new Date(q.created_at).toLocaleString("en-GB")}</span>
+              <span className="font-mono text-xs text-muted">{q.region}{q.city ? ` · ${q.city}` : ""} · {q.lang} · {q.intent?.type ?? "?"}</span>
+              <span className="font-medium">{q.text}</span>
+              {q.error && <span className="rounded-full bg-bad/20 px-2 text-xs text-bad">{q.error}</span>}
+              {q.cached && <span className="rounded-full bg-slate-2 px-2 text-xs text-soft">cached</span>}
+              {q.feedback?.map((f, i) => <span key={i} className={`rounded-full px-2 text-xs ${f.kind === "acted" ? "bg-fair/20 text-fair" : f.kind === "opened" ? "bg-slate-2 text-soft" : "bg-dusk/20 text-dusk"}`}>{f.kind}</span>)}
+            </summary>
+            <div className="mt-3 flex flex-col gap-2 text-sm">
+              {q.clarifying_question && <p className="text-soft">Asked back: “{q.clarifying_question}”</p>}
+              {[...(q.answers ?? [])].sort((a, b) => a.rank - b.rank).map((a) => (
+                <div key={a.rank} className="rounded-2xl bg-slate-2 p-3">
+                  <div className="flex flex-wrap gap-2"><span className="font-mono text-lantern">#{a.rank} · {a.score}</span>
+                    <a href={a.url} target="_blank" rel="noreferrer noopener" className="underline decoration-line underline-offset-4 hover:text-lantern">{a.title}</a>
+                    {a.price != null && <span className="font-mono">{a.price} {a.currency}</span>}
+                    {a.from_open_web && <span className="rounded-full bg-dusk/20 px-2 text-xs text-dusk">wider web</span>}</div>
+                  <p className="mt-1 text-soft">{a.why}</p>
+                </div>
+              ))}
+              {q.feedback?.filter((f) => f.better_url).map((f, i) => <p key={i} className="text-soft">Better link from user: <span className="font-mono">{f.better_url}</span></p>)}
+              <p className="font-mono text-xs text-muted">{q.latency_ms} ms · {(q.models ?? []).join(" → ")}</p>
+            </div>
+          </details>
+        ))}
+      </div>
+    </div>
+  );
+}
