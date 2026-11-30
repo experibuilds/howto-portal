@@ -7,6 +7,7 @@ export default function Login() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"password" | "mfa">("password");
   const [factorId, setFactorId] = useState<string | null>(null);
@@ -60,7 +61,17 @@ export default function Login() {
             <label className="label" htmlFor="email">Email</label>
             <input id="email" type="email" autoComplete="username" required className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
             <label className="label mt-2" htmlFor="password">Password</label>
-            <input id="password" type="password" autoComplete="current-password" required className="input" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <div className="relative">
+              <input id="password" type={showPw ? "text" : "password"} autoComplete="current-password" required className="input pr-12" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? "Hide password" : "Show password"} aria-pressed={showPw}
+                className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted hover:text-paper">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                  <circle cx="12" cy="12" r="3" />
+                  {showPw && <path d="M3 3l18 18" />}
+                </svg>
+              </button>
+            </div>
             <button className="btn-primary mt-4" disabled={busy}>Sign in</button>
           </form>
         ) : (
