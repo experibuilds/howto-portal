@@ -2,17 +2,24 @@ import { supabaseServer } from "@/lib/supabase/server";
 
 type Answer = { rank: number; title: string; url: string; score: number; price: number | null; currency: string | null; why: string; from_open_web: boolean };
 type Fb = { kind: string; better_url: string | null; created_at: string };
-type Q = { id: string; created_at: string; text: string; lang: string; region: string; city: string | null; intent: { type?: string } | null; latency_ms: number; error: string | null; cached: boolean; clarifying_question: string | null; models: string[] | null; answers: Answer[]; feedback: Fb[] };
+type Q = { id: string; created_at: string; text: string; lang: string; region: string; city: string | null; user_id: string | null; intent: { type?: string; region_source?: string; region_guess?: string | null } | null; latency_ms: number; error: string | null; cached: boolean; clarifying_question: string | null; models: string[] | null; answers: Answer[]; feedback: Fb[] };
 
 export default async function Queries({ searchParams }: { searchParams: Promise<{ q?: string; region?: string }> }) {
   const sp = await searchParams;
   const sb = await supabaseServer();
   let query = sb.from("queries")
-    .select("id,created_at,text,lang,region,city,intent,latency_ms,error,cached,clarifying_question,models,answers(rank,title,url,score,price,currency,why,from_open_web),feedback(kind,better_url,created_at)")
+    .select("id,created_at,text,lang,region,city,user_id,intent,latency_ms,error,cached,clarifying_question,models,answers(rank,title,url,score,price,currency,why,from_open_web),feedback(kind,better_url,created_at)")
     .order("created_at", { ascending: false }).limit(100);
   if (sp.q) query = query.ilike("text", `%${sp.q}%`);
   if (sp.region) query = query.eq("region", sp.region);
   const { data } = await query;
+  const ids = [...new Set(((data ?? []) as Q[]).map((q) => q.user_id).filter(Boolean))] as string[];
+  const names = new Map<string, string>();
+  if (ids.length) {
+    const { data: profs } = await sb.from("profiles").select("user_id,username").in("user_id", ids);
+    for (const p of profs ?? []) if (p.username) names.set(p.user_id as string, p.username as string);
+  }
+  const REGION_WHY: Record<string, string> = { request: "app setting", city: "city named", location: "GPS", currency: "currency written", default: "default" };
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -29,7 +36,8 @@ export default async function Queries({ searchParams }: { searchParams: Promise<
           <details key={q.id} className="card">
             <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="font-mono text-xs text-muted">{new Date(q.created_at).toLocaleString("en-GB")}</span>
-              <span className="font-mono text-xs text-muted">{q.region}{q.city ? ` · ${q.city}` : ""} · {q.lang} · {q.intent?.type ?? "?"}</span>
+              {q.user_id && <a href={`/admin/accounts/${q.user_id}`} className="text-xs text-lantern hover:underline">{names.get(q.user_id) ? `@${names.get(q.user_id)}` : `${q.user_id.slice(0, 8)}…`}</a>}
+              <span className="font-mono text-xs text-muted" title={q.intent?.region_source ? `country from: ${REGION_WHY[q.intent.region_source] ?? q.intent.region_source}` : ""}>{q.region}{q.intent?.region_source ? ` (${REGION_WHY[q.intent.region_source] ?? q.intent.region_source})` : ""}{q.city ? ` · ${q.city}` : ""} · {q.lang} · {q.intent?.type ?? "?"}</span>
               <span className="font-medium">{q.text}</span>
               {q.error && <span className="rounded-full bg-bad/20 px-2 text-xs text-bad">{q.error}</span>}
               {q.cached && <span className="rounded-full bg-slate-2 px-2 text-xs text-soft">cached</span>}

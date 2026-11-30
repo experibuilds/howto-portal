@@ -86,3 +86,47 @@ export async function signOut() {
   const sb = await supabaseServer();
   await sb.auth.signOut();
 }
+
+// ── accounts (#9/#10): rename, lock username, block ──
+export async function adminRename(userId: string, name: string): Promise<Result> {
+  try {
+    const sb = await guard();
+    const { data, error } = await sb.rpc("admin_set_username", { p_user: userId, p_name: name.trim() });
+    if (error) return { ok: false, error: error.message };
+    const r = data as { ok: boolean; error?: string };
+    if (!r.ok) return { ok: false, error: r.error ?? "could not rename" };
+    revalidatePath("/admin/accounts");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function setUsernameLock(userId: string, locked: boolean): Promise<Result> {
+  try {
+    const sb = await guard();
+    const { error } = await sb.from("profiles").update({ username_locked: locked }).eq("user_id", userId);
+    if (error) return { ok: false, error: error.message };
+    revalidatePath("/admin/accounts");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function setPlan(userId: string, plan: string, daily: number | null, note?: string): Promise<Result> {
+  try {
+    const sb = await guard("account_limits");
+    if (plan === "free" && daily == null) {
+      const { error } = await sb.from("account_limits").delete().eq("subject", userId);
+      if (error) return { ok: false, error: error.message };
+    } else {
+      const { error } = await sb.from("account_limits").upsert({ subject: userId, plan, daily_queries: plan === "blocked" ? 0 : (daily ?? 4), note: note ?? null, updated_at: new Date().toISOString() });
+      if (error) return { ok: false, error: error.message };
+    }
+    revalidatePath("/admin/accounts");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
