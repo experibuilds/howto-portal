@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 
 export async function supabaseServer() {
   const store = await cookies();
@@ -17,11 +18,14 @@ export async function supabaseServer() {
   });
 }
 
-/** Returns the signed-in admin's user, or null. Admin = row in public.admins (checked by the DB itself). */
-export async function currentAdmin() {
+/** Returns the signed-in admin ({ id, email }) or null. Admin = row in public.admins, checked by the DB itself
+ *  (the RPC runs with the verified JWT). getClaims verifies the token locally, so no extra trip to Supabase Auth.
+ *  Cached per request: layout + server actions share one check. */
+export const currentAdmin = cache(async () => {
   const sb = await supabaseServer();
-  const { data } = await sb.auth.getUser();
-  if (!data.user) return null;
+  const { data } = await sb.auth.getClaims();
+  const claims = data?.claims;
+  if (!claims?.sub) return null;
   const { data: ok } = await sb.rpc("is_admin");
-  return ok ? data.user : null;
-}
+  return ok ? { id: claims.sub as string, email: (claims.email as string | undefined) ?? "" } : null;
+});

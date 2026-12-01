@@ -1,5 +1,6 @@
 import Link from "next/link";
-import EditableTable, { AddRow } from "@/components/editable-table";
+import RecordTable, { AddRecord } from "@/components/record-table";
+import PageHeader from "@/components/page-header";
 import { Stat } from "@/components/charts";
 import { supabaseServer } from "@/lib/supabase/server";
 import { ago } from "@/lib/time";
@@ -60,11 +61,8 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
 
   return (
     <div className="flex flex-col gap-8">
-      <div>
-        <h1 className="font-display text-4xl font-extrabold tracking-tight">Accounts</h1>
-        <p className="text-soft">Who uses HowTo and how much. Usernames are private: only you and the user see them.</p>
-        <p className="text-sm text-muted">What to look at: <b>Last seen</b> tells you who is still using the app; <b>Hit the limit</b> finds people who want more questions.</p>
-      </div>
+      <PageHeader title="Accounts" purpose="Who uses HowTo and how much. Usernames are private: only you and the user see them."
+        look="“Last seen” shows who still uses the app; the “Hit the limit” filter finds people who want more questions." />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Active today" value={String(dau)} hint="opened the app or asked" />
@@ -128,10 +126,10 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
           <b> tester</b> = more questions; <b>untrusted</b> = answers work but feedback is ignored for learning; <b>blocked</b> = no answers.
           Easier: open an account above and use its buttons.
         </p>
-        <EditableTable rows={limitRows} table="account_limits" keys={["subject"]} path={P} allowDelete
-          cols={[{ key: "username", type: "readonly", label: "username" }, { key: "subject", type: "readonly", label: "user id" }, { key: "daily_queries", type: "number", label: "questions / day" }, { key: "plan", type: "select", options: PLANS }, { key: "note", type: "text" }]} />
-        <AddRow table="account_limits" path={P} defaults={{ daily_queries: 20, plan: "tester" }}
-          cols={[{ key: "subject", label: "user id or device id" }, { key: "daily_queries", type: "number", label: "questions / day" }, { key: "plan", type: "select", options: PLANS }, { key: "note" }]} />
+        <RecordTable rows={limitRows} table="account_limits" keys={["subject"]} path={P} allowDelete empty="No overrides — everyone is on the free plan."
+          cols={[{ key: "username", type: "readonly", label: "Username" }, { key: "subject", type: "readonly", label: "User ID", render: "mono" }, { key: "daily_queries", type: "number", label: "Questions / day", min: 0, max: 200, step: 1 }, { key: "plan", type: "select", label: "Plan", options: PLANS.map((p) => ({ value: p, label: p })) }, { key: "note", type: "text", label: "Note" }]} />
+        <AddRecord table="account_limits" path={P} title="Add an override" defaults={{ daily_queries: 20, plan: "tester" }}
+          cols={[{ key: "subject", label: "User ID or device ID", type: "text", required: true, width: "300px" }, { key: "daily_queries", type: "number", label: "Questions / day", min: 0, max: 200, step: 1 }, { key: "plan", type: "select", label: "Plan", options: PLANS.map((p) => ({ value: p, label: p })) }, { key: "note", type: "text", label: "Note" }]} />
       </section>
     </div>
   );

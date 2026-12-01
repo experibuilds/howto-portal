@@ -17,3 +17,15 @@ html, body { background: #0B0C10; color: #F3EFE6; }
   .table th { @apply border-b border-line px-3 py-2 font-mono text-[11px] uppercase tracking-wider text-muted; }
   .table td { @apply border-b border-line/60 px-3 py-2 align-top; }
 }
+
+/* Lantern range slider: amber fill up to the thumb */
+.lantern-range { -webkit-appearance: none; appearance: none; height: 28px; background: transparent; cursor: pointer; }
+.lantern-range:focus { outline: none; }
+.lantern-range::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(to right, #FFB547 var(--pos, 0%), #262934 var(--pos, 0%)); }
+.lantern-range::-moz-range-track { height: 6px; border-radius: 999px; background: #262934; }
+.lantern-range::-moz-range-progress { height: 6px; border-radius: 999px; background: #FFB547; }
+.lantern-range::-webkit-slider-thumb { -webkit-appearance: none; margin-top: -8px; height: 22px; width: 22px; border-radius: 999px; background: #F3EFE6; border: 4px solid #FFB547; box-shadow: 0 0 0 4px rgba(255,181,71,.12); }
+.lantern-range::-moz-range-thumb { height: 14px; width: 14px; border-radius: 999px; background: #F3EFE6; border: 4px solid #FFB547; }
+.lantern-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 6px rgba(255,181,71,.35); }
+
+.skeleton { @apply animate-pulse rounded-2xl bg-slate; }

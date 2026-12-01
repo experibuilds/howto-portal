@@ -14,8 +14,9 @@ export async function middleware(request: NextRequest) {
       },
     },
   });
-  const { data } = await sb.auth.getUser();
-  if (request.nextUrl.pathname.startsWith("/admin") && !data.user) {
+  // getClaims verifies the JWT locally (refreshing the session when needed) — no round trip to Auth on every page
+  const { data } = await sb.auth.getClaims();
+  if (request.nextUrl.pathname.startsWith("/admin") && !data?.claims?.sub) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);

@@ -2,18 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentAdmin } from "@/lib/supabase/server";
 import SignOut from "./sign-out";
+import NavLinks from "./nav-links";
 
 export const dynamic = "force-dynamic";
 
-const NAV = [
-  ["/admin", "Dashboard"],
-  ["/admin/sources", "Sources"],
-  ["/admin/settings", "Settings"],
-  ["/admin/accounts", "Accounts"],
-  ["/admin/queries", "Questions"],
-  ["/admin/history", "History"],
-  ["/admin/waitlist", "Waitlist"],
-];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const admin = await currentAdmin();
@@ -26,11 +18,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-paper"><span className="h-2 w-2 rounded-full bg-lantern" /></span>
             <span className="font-display text-lg font-extrabold">howto admin</span>
           </Link>
-          <nav className="flex flex-wrap gap-1 text-sm">
-            {NAV.map(([href, label]) => (
-              <Link key={href} href={href} className="rounded-full px-3 py-1.5 text-soft hover:bg-slate hover:text-paper">{label}</Link>
-            ))}
-          </nav>
+          <NavLinks />
           <div className="ml-auto flex items-center gap-3 text-sm text-muted">
             <span className="hidden sm:inline">{admin.email}</span>
             <SignOut />
