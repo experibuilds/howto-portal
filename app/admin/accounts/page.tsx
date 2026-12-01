@@ -44,6 +44,10 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
     sb.from("activity_daily").select("day,active_users,new_users,questions"),
   ]);
   const rows = (data ?? []) as Row[];
+  const subjects = (limits.data ?? []).map((l) => l.subject as string).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+  const { data: profs } = subjects.length ? await sb.from("profiles").select("user_id,username").in("user_id", subjects) : { data: [] };
+  const uname = new Map((profs ?? []).map((p) => [p.user_id as string, p.username as string | null]));
+  const limitRows = (limits.data ?? []).map((l) => ({ ...l, username: uname.get(l.subject as string) ? `@${uname.get(l.subject as string)}` : "—" }));
   const days = (daily.data ?? []) as { day: string; active_users: number; new_users: number; questions: number }[];
   const dau = days.at(-1)?.active_users ?? 0;
   const wauDays = days.slice(-7);
@@ -124,8 +128,8 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
           <b> tester</b> = more questions; <b>untrusted</b> = answers work but feedback is ignored for learning; <b>blocked</b> = no answers.
           Easier: open an account above and use its buttons.
         </p>
-        <EditableTable rows={limits.data ?? []} table="account_limits" keys={["subject"]} path={P} allowDelete
-          cols={[{ key: "subject", type: "readonly" }, { key: "daily_queries", type: "number", label: "questions / day" }, { key: "plan", type: "select", options: PLANS }, { key: "note", type: "text" }]} />
+        <EditableTable rows={limitRows} table="account_limits" keys={["subject"]} path={P} allowDelete
+          cols={[{ key: "username", type: "readonly", label: "username" }, { key: "subject", type: "readonly", label: "user id" }, { key: "daily_queries", type: "number", label: "questions / day" }, { key: "plan", type: "select", options: PLANS }, { key: "note", type: "text" }]} />
         <AddRow table="account_limits" path={P} defaults={{ daily_queries: 20, plan: "tester" }}
           cols={[{ key: "subject", label: "user id or device id" }, { key: "daily_queries", type: "number", label: "questions / day" }, { key: "plan", type: "select", options: PLANS }, { key: "note" }]} />
       </section>

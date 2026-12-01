@@ -1,14 +1,14 @@
 import { supabaseServer } from "@/lib/supabase/server";
 
 type Answer = { rank: number; title: string; url: string; score: number; price: number | null; currency: string | null; why: string; from_open_web: boolean };
-type Fb = { kind: string; better_url: string | null; created_at: string };
+type Fb = { kind: string; better_url: string | null; note: string | null; created_at: string };
 type Q = { id: string; created_at: string; text: string; lang: string; region: string; city: string | null; user_id: string | null; intent: { type?: string; region_source?: string; region_guess?: string | null } | null; latency_ms: number; error: string | null; cached: boolean; clarifying_question: string | null; models: string[] | null; answers: Answer[]; feedback: Fb[] };
 
 export default async function Queries({ searchParams }: { searchParams: Promise<{ q?: string; region?: string }> }) {
   const sp = await searchParams;
   const sb = await supabaseServer();
   let query = sb.from("queries")
-    .select("id,created_at,text,lang,region,city,user_id,intent,latency_ms,error,cached,clarifying_question,models,answers(rank,title,url,score,price,currency,why,from_open_web),feedback(kind,better_url,created_at)")
+    .select("id,created_at,text,lang,region,city,user_id,intent,latency_ms,error,cached,clarifying_question,models,answers(rank,title,url,score,price,currency,why,from_open_web),feedback(kind,better_url,note,created_at)")
     .order("created_at", { ascending: false }).limit(100);
   if (sp.q) query = query.ilike("text", `%${sp.q}%`);
   if (sp.region) query = query.eq("region", sp.region);
@@ -19,6 +19,7 @@ export default async function Queries({ searchParams }: { searchParams: Promise<
     const { data: profs } = await sb.from("profiles").select("user_id,username").in("user_id", ids);
     for (const p of profs ?? []) if (p.username) names.set(p.user_id as string, p.username as string);
   }
+  const FB_LABEL: Record<string, string> = { acted: "went with it", know_better: "knows better", found_better: "knows better", wrong: "wrong", not_local: "not local", opened: "opened link" };
   const REGION_WHY: Record<string, string> = { request: "app setting", city: "city named", location: "GPS", currency: "currency written", default: "default" };
   return (
     <div className="flex flex-col gap-5">
@@ -41,7 +42,14 @@ export default async function Queries({ searchParams }: { searchParams: Promise<
               <span className="font-medium">{q.text}</span>
               {q.error && <span className="rounded-full bg-bad/20 px-2 text-xs text-bad">{q.error}</span>}
               {q.cached && <span className="rounded-full bg-slate-2 px-2 text-xs text-soft">cached</span>}
-              {q.feedback?.map((f, i) => <span key={i} className={`rounded-full px-2 text-xs ${f.kind === "acted" ? "bg-fair/20 text-fair" : f.kind === "opened" ? "bg-slate-2 text-soft" : "bg-dusk/20 text-dusk"}`}>{f.kind}</span>)}
+              {q.feedback?.map((f, i) => <span key={i} className={`rounded-full px-2 text-xs ${f.kind === "acted" ? "bg-fair/20 text-fair" : f.kind === "opened" ? "bg-slate-2 text-soft" : "bg-dusk/20 text-dusk"}`}>{FB_LABEL[f.kind] ?? f.kind}</span>)}
+              {q.feedback?.filter((f) => f.note || f.better_url).map((f, i) => (
+                <span key={`t${i}`} className="basis-full rounded-2xl border border-dusk/30 bg-dusk/10 px-3 py-1.5 text-sm text-paper">
+                  <span className="mr-2 font-mono text-[11px] uppercase tracking-wider text-dusk">{FB_LABEL[f.kind] ?? f.kind}</span>
+                  {f.note ? <span>“{f.note}”</span> : null}
+                  {f.better_url ? <span className="ml-1 break-all font-mono text-xs text-soft">{f.better_url}</span> : null}
+                </span>
+              ))}
             </summary>
             <div className="mt-3 flex flex-col gap-2 text-sm">
               {q.clarifying_question && <p className="text-soft">Asked back: “{q.clarifying_question}”</p>}
@@ -54,7 +62,7 @@ export default async function Queries({ searchParams }: { searchParams: Promise<
                   <p className="mt-1 text-soft">{a.why}</p>
                 </div>
               ))}
-              {q.feedback?.filter((f) => f.better_url).map((f, i) => <p key={i} className="text-soft">Better link from user: <span className="font-mono">{f.better_url}</span></p>)}
+              
               <p className="font-mono text-xs text-muted">{q.latency_ms} ms · {(q.models ?? []).join(" → ")}</p>
             </div>
           </details>

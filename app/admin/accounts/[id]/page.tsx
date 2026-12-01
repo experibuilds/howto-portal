@@ -6,7 +6,7 @@ import { ago } from "@/lib/time";
 import ActionsPanel from "./actions-panel";
 
 type Ev = { kind: string; created_at: string };
-type Q = { id: string; created_at: string; text: string; region: string; city: string | null; lang: string; cached: boolean; intent: { region_source?: string } | null; feedback: { kind: string }[] };
+type Q = { id: string; created_at: string; text: string; region: string; city: string | null; lang: string; cached: boolean; intent: { region_source?: string } | null; feedback: { kind: string; note: string | null; better_url: string | null }[] };
 
 function perDay(dates: string[], days = 30) {
   const out: { label: string; value: number }[] = [];
@@ -29,7 +29,7 @@ export default async function Account({ params }: { params: Promise<{ id: string
     sb.from("profiles").select("username_locked").eq("user_id", id).maybeSingle(),
     sb.from("username_history").select("old_username,new_username,by_admin,created_at").eq("user_id", id).order("created_at", { ascending: false }),
     sb.from("app_events").select("kind,created_at").eq("user_id", id).gte("created_at", since).order("created_at", { ascending: false }).limit(1000),
-    sb.from("queries").select("id,created_at,text,region,city,lang,cached,intent,feedback(kind)").eq("user_id", id).order("created_at", { ascending: false }).limit(50),
+    sb.from("queries").select("id,created_at,text,region,city,lang,cached,intent,feedback(kind,note,better_url)").eq("user_id", id).order("created_at", { ascending: false }).limit(50),
     sb.from("settings").select("value").eq("key", "queries_per_device_per_day").maybeSingle(),
   ]);
   const a = act.data as Record<string, any> | null;
@@ -94,7 +94,12 @@ export default async function Account({ params }: { params: Promise<{ id: string
                   <td>{q.text}{q.cached && <span className="ml-2 rounded-full bg-slate-2 px-2 text-xs text-soft">cached</span>}</td>
                   <td className="text-xs">{q.region}{q.city ? ` · ${q.city}` : ""} <span className="text-muted">({q.intent?.region_source ?? "—"})</span></td>
                   <td className="text-xs">{q.lang}</td>
-                  <td className="text-xs text-soft">{(q.feedback ?? []).map((f) => f.kind).join(", ") || "—"}</td>
+                  <td className="max-w-[320px] text-xs text-soft">
+                    {(q.feedback ?? []).map((f) => f.kind).join(", ") || "—"}
+                    {(q.feedback ?? []).filter((f) => f.note || f.better_url).map((f, i) => (
+                      <div key={i} className="mt-1 break-words text-paper">“{f.note ?? f.better_url}”</div>
+                    ))}
+                  </td>
                 </tr>
               ))}
             </tbody>
